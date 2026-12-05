@@ -11,7 +11,9 @@ type GLink = { source: string; target: string; relation?: string; confidence?: s
 type Payload = { title: string; nodes: GNode[]; links: GLink[]; labels?: Record<string, string> }
 
 // render.mjs writes nodes as [label, community, file, location, type] rows and links as flat (source, target, relation) index triples.
-type Compact = { title: string; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
+type Compact = { title: string; terms?: Partial<typeof DEFAULT_TERMS>; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
+// Page wording: graphify pages keep these; another source (a memory page) sends its own words in payload.terms.
+const DEFAULT_TERMS = { nodes: 'Nodes', links: 'Links', groups: 'Communities', search: 'Search nodes, files, communities' }
 const raw: Compact = JSON.parse(document.getElementById('graphify-data')!.textContent || '{}')
 // Scrambled ids (an odd multiplier is a bijection mod 2^32) so the constellation's id-hash scatter stays random, not striped.
 const idOf = (i: number) => (Math.imul(i, 2654435761) >>> 0).toString(36)
@@ -24,6 +26,7 @@ const payload: Payload = {
   })),
   links: Array.from({ length: raw.links.length / 3 }, (_, k) => ({ source: idOf(raw.links[3 * k]), target: idOf(raw.links[3 * k + 1]), relation: raw.rels[raw.links[3 * k + 2]] })),
 }
+const TERMS = { ...DEFAULT_TERMS, ...raw.terms }
 const THEME_KEY = 'graphify-constellation-theme'
 
 const nodeById = new Map(payload.nodes.map(n => [n.id, n]))
@@ -158,7 +161,9 @@ function App() {
   }, [hidden])
 
   const q = query.trim().toLowerCase()
-  const matches = useMemo(() => (q ? payload.nodes.filter(n => (n.label || n.id).toLowerCase().includes(q) || (n.source_file || '').toLowerCase().includes(q)) : []), [q])
+  // Exact name first, then names that start with the query, then the rest, each in graph order (sort is stable).
+  const rank = (n: GNode) => { const l = (n.label || n.id).toLowerCase(); return l === q ? 0 : l.startsWith(q) ? 1 : 2 }
+  const matches = useMemo(() => (q ? payload.nodes.filter(n => (n.label || n.id).toLowerCase().includes(q) || (n.source_file || '').toLowerCase().includes(q)).sort((a, b) => rank(a) - rank(b)) : []), [q])
   const shownCommunities = useMemo(() => (q ? communities.filter(c => c.name.toLowerCase().includes(q)) : communities), [q])
 
   const toggle = (k: string) => setHidden(prev => { const s = new Set(prev); s.has(k) ? s.delete(k) : s.add(k); return s })
@@ -182,13 +187,13 @@ function App() {
             <button className="gc-btn" onClick={flipTheme}>{dark ? 'Light' : 'Dark'}</button>
           </div>
           <div className="gc-stats">
-            <div className="gc-stat"><b>{fmt(payload.nodes.length)}</b><span>Nodes</span></div>
-            <div className="gc-stat"><b>{fmt(payload.links.length)}</b><span>Links</span></div>
-            <div className="gc-stat"><b>{fmt(communities.length)}</b><span>Communities</span></div>
+            <div className="gc-stat"><b>{fmt(payload.nodes.length)}</b><span>{TERMS.nodes}</span></div>
+            <div className="gc-stat"><b>{fmt(payload.links.length)}</b><span>{TERMS.links}</span></div>
+            <div className="gc-stat"><b>{fmt(communities.length)}</b><span>{TERMS.groups}</span></div>
           </div>
           <div className="gc-search">
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="7" cy="7" r="5" /><path d="m11 11 3.5 3.5" /></svg>
-            <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search nodes, files, communities" aria-label="Search" />
+            <input value={query} onChange={e => setQuery(e.target.value)} placeholder={TERMS.search} aria-label="Search" />
             {query && <button className="gc-clear" aria-label="Clear search" onClick={() => setQuery('')}>×</button>}
           </div>
         </div>
@@ -223,7 +228,7 @@ function App() {
 
           {q && (
             <>
-              <div className="gc-sec">Nodes <span className="n">{fmt(matches.length)}</span></div>
+              <div className="gc-sec">{TERMS.nodes} <span className="n">{fmt(matches.length)}</span></div>
               {matches.length === 0 && <div className="gc-empty">No node or file matches.</div>}
               {matches.slice(0, 12).map(n => (
                 <div key={n.id} className="gc-row" role="button" tabIndex={0} onClick={() => setSelected(n.id)} onKeyDown={onActivate(() => setSelected(n.id))}>
@@ -236,13 +241,13 @@ function App() {
           )}
 
           <div className="gc-sec">
-            Communities <span className="n">{hidden.size ? fmt(communities.length - hidden.size) + '/' + fmt(communities.length) : fmt(communities.length)}</span>
+            {TERMS.groups} <span className="n">{hidden.size ? fmt(communities.length - hidden.size) + '/' + fmt(communities.length) : fmt(communities.length)}</span>
             <span className="sp" />
             {hidden.size > 0 && <button className="gc-link" onClick={() => setHidden(new Set())}>Show all</button>}
             {hidden.size < communities.length && <button className="gc-link" onClick={() => setHidden(new Set(communities.map(c => c.key)))}>Hide all</button>}
           </div>
           <div className="gc-note"><span className="gc-grad" />dot: links per node · bar: size</div>
-          {shownCommunities.length === 0 && <div className="gc-empty">No community matches.</div>}
+          {shownCommunities.length === 0 && <div className="gc-empty">Nothing here matches.</div>}
           {shownCommunities.map(c => {
             const off = hidden.has(c.key)
             return (

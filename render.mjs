@@ -1,8 +1,8 @@
-// node render.mjs <graph.json> <labels.json|-> <title> <out.html>
+// node render.mjs <graph.json> <labels.json|-> <title> <out.html> [terms JSON, e.g. '{"groups":"Topics"}']
 // Inlines a compact copy of graph.json: nodes as rows, links as node-index triples, repeated strings in tables.
 // Inline, not fetched: graph.html is opened from file://, where fetch() of a sibling file is blocked.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-const [graphPath, labelsPath, title, out] = process.argv.slice(2)
+const [graphPath, labelsPath, title, out, termsArg] = process.argv.slice(2)
 const g = JSON.parse(readFileSync(graphPath, 'utf8'))
 const labels = labelsPath !== '-' && existsSync(labelsPath) ? JSON.parse(readFileSync(labelsPath, 'utf8')) : {}
 
@@ -21,7 +21,7 @@ for (const l of g.links || g.edges) {
   if (s === undefined || t === undefined) { dropped++; continue }
   links.push(s, t, rels.ix(l.relation))
 }
-const payload = { v: 2, title, labels, names, files: files.list, rels: rels.list, types: types.list, nodes, links }
+const payload = { v: 2, title, labels, names, files: files.list, rels: rels.list, types: types.list, nodes, links, ...(termsArg ? { terms: JSON.parse(termsArg) } : {}) }
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const json = JSON.stringify(payload).replace(/</g, '\\u003c')

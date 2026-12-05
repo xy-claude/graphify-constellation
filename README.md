@@ -58,4 +58,4 @@ npm run build
 
 ## Licence
 
-MIT, see `LICENSE`. Hindsight's constellation is MIT, Copyright (c) 2025 Vectorize AI, Inc. (`src/vendor/LICENSE-hindsight`); React, React DOM, scheduler and `@chenglou/pretext` are MIT; the bundle keeps the licence comments its sources carry (React's and Hindsight's).
+MIT, see `LICENSE`. The bundle also carries Hindsight's constellation (MIT, Copyright (c) 2025 Vectorize AI, Inc.), React, React DOM and scheduler (MIT, Meta Platforms) and `@chenglou/pretext` (MIT, Pretext contributors): their full licence texts are in `THIRD_PARTY_NOTICES`.

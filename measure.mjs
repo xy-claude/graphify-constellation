@@ -1,4 +1,4 @@
-// node measure.mjs <page.html> <out-prefix>
+// node measure.mjs <page.html> <out-prefix> [expected group word, e.g. Topics]
 // Opens the page in a private headless Chrome (own profile, own PID, hard timeout) and reports
 // load time, CPU, heap and console errors, plus screenshots: at start (motion on), paused, and after a hover + zoom.
 // Exits 1 when a check fails: motion off at start, CPU used while paused, blank canvas while paused or after
@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const [page, out] = process.argv.slice(2)
+const [page, out, expectGroups] = process.argv.slice(2)
 if (!page || !out) { console.error('usage: node measure.mjs <page.html> <out-prefix>'); process.exit(2) }
 const profile = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'measure-chrome-'))
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
@@ -61,6 +61,7 @@ await sleep(3000)
 const cpuAtStart = await busy(3000)
 await shot('start')
 const stats = await evaluate("[...document.querySelectorAll('.gc-stat')].map(e => e.textContent).join(' · ')")
+const terms = await evaluate("({ header: [...document.querySelectorAll('.gc-sec')].map(e => e.textContent).pop() || '', search: document.querySelector('.gc-search input')?.placeholder || '' })")
 const pauseFound = await clickButton('Pause'); await sleep(500)
 const cpuPaused = await busy(5000)
 const drawnPaused = await evaluate(drawnExpr)
@@ -83,12 +84,13 @@ const checks = {
   drawnWhilePaused: drawnPaused > 0, changedOnInput: idle !== after,
   fullscreenDrawn: fsIn && fsOut && drawnAfterFullscreen > 0 && drawnAfterExit > 0,
   playAnimates: playFound && cpuWhilePlaying > 50, noErrors: errors.length === 0,
+  ...(expectGroups ? { termsShown: terms.header.startsWith(expectGroups) } : {}),
 }
 const failed = Object.keys(checks).filter(k => !checks[k])
 console.log(JSON.stringify({
   page, bytes: readFileSync(page).length, loadMs, heapMB: +(m.JSHeapUsedSize / 1e6).toFixed(1), domNodes: m.Nodes,
   cpuMsPerSec: { atStart: cpuAtStart, paused: cpuPaused, pausedAfterInput: cpuPausedAfterInput, playing: cpuWhilePlaying },
   drawn: { paused: drawnPaused, afterFullscreen: drawnAfterFullscreen, afterExit: drawnAfterExit },
-  stats, errors, failed,
+  stats, terms, errors, failed,
 }, null, 2))
 ws.close(); done(failed.length ? 1 : 0)
