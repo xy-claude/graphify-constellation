@@ -11,7 +11,7 @@ type GLink = { source: string; target: string; relation?: string; confidence?: s
 type Payload = { title: string; nodes: GNode[]; links: GLink[]; labels?: Record<string, string> }
 
 // render.mjs writes nodes as [label, community, file, location, type] rows and links as flat (source, target, relation) index triples.
-type Compact = { title: string; terms?: Partial<typeof DEFAULT_TERMS>; counts?: { nodes?: number }; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
+type Compact = { title: string; terms?: Partial<typeof DEFAULT_TERMS>; counts?: { nodes?: number }; hide?: string[]; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
 // Page wording: graphify pages keep these; another source (a memory page) sends its own words in payload.terms.
 // `stars` is the canvas footer's word for every drawn point; `counts.nodes` lets a page count only some of them in the tile
 // (a memory page counts memories, not the entity stars beside them).
@@ -146,7 +146,8 @@ function App() {
   const height = useHeight()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
-  const [hidden, setHidden] = useState<Set<string>>(new Set())
+  // payload.hide names groups that start hidden (a memory page hides its Retired group); the list can show them.
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(communities.filter(c => raw.hide?.includes(c.name)).map(c => c.key)))
 
   const data: GraphData = useMemo(() => {
     const shown = payload.nodes.filter(n => !hidden.has(communityKey(n) ?? ''))
