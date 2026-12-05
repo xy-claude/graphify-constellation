@@ -11,7 +11,7 @@ type GLink = { source: string; target: string; relation?: string; confidence?: s
 type Payload = { title: string; nodes: GNode[]; links: GLink[]; labels?: Record<string, string> }
 
 // render.mjs writes nodes as [label, community, file, location, type] rows and links as flat (source, target, relation) index triples.
-type Compact = { title: string; terms?: Partial<typeof DEFAULT_TERMS>; counts?: { nodes?: number }; hide?: string[]; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
+type Compact = { title: string; terms?: Partial<typeof DEFAULT_TERMS>; counts?: { nodes?: number }; hide?: string[]; sections?: [string, number[]][]; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
 // Page wording: graphify pages keep these; another source (a memory page) sends its own words in payload.terms.
 // `stars` is the canvas footer's word for every drawn point; `counts.nodes` lets a page count only some of them in the tile
 // (a memory page counts memories, not the entity stars beside them).
@@ -65,6 +65,14 @@ const communities = (() => {
   const biggest = Math.max(1, ...rows.map(r => r.count))
   return rows.sort((a, b) => b.count - a.count).map(r => ({ ...r, color: heatColor(Math.sqrt(r.perNode / most)), share: r.count / biggest }))
 })()
+// payload.sections (a memory page) lists the groups under headers, in order: [header, [group index, ...]].
+// A page without it keeps the one flat list.
+const sections = raw.sections?.map(([name, ix]) => {
+  const keys = new Set(ix.map(String))
+  const groups = communities.filter(c => keys.has(c.key))
+  return { name, groups, count: groups.reduce((a, c) => a + c.count, 0) }
+})
+const flip = (s: Set<string>, k: string) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n }
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 const CSS = `
@@ -122,6 +130,14 @@ const CSS = `
 .gc-pill { flex-shrink:0; font:10px "SF Mono",ui-monospace,monospace; padding:1px 6px; border-radius:4px; border:1px solid var(--line); color:var(--faint); background:var(--panel); }
 .gc-sub { display:block; margin-top:1px; font:10px "SF Mono",ui-monospace,monospace; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gc-empty { padding:6px 8px; color:var(--faint); }
+.gc-group { display:flex; align-items:center; gap:6px; padding:12px 8px 4px; }
+.gc-group .sp { flex:1; }
+.gc-fold { all:unset; cursor:pointer; display:flex; align-items:baseline; gap:6px; font-size:12px; font-weight:600; color:var(--fg); border-radius:4px; }
+.gc-fold:disabled { cursor:default; }
+.gc-fold:focus-visible { box-shadow:0 0 0 1.5px var(--accent); }
+.gc-fold .n { font:11px "SF Mono",ui-monospace,monospace; color:var(--faint); }
+.gc-chev { width:10px; font-size:10px; color:var(--faint); }
+.gc-group.off .gc-fold { color:var(--faint); }
 `
 
 function useDark(): [boolean, () => void] {
@@ -169,7 +185,10 @@ function App() {
   const matches = useMemo(() => (q ? payload.nodes.filter(n => (n.label || n.id).toLowerCase().includes(q) || (n.source_file || '').toLowerCase().includes(q)).sort((a, b) => rank(a) - rank(b)) : []), [q])
   const shownCommunities = useMemo(() => (q ? communities.filter(c => c.name.toLowerCase().includes(q)) : communities), [q])
 
-  const toggle = (k: string) => setHidden(prev => { const s = new Set(prev); s.has(k) ? s.delete(k) : s.add(k); return s })
+  const [folded, setFolded] = useState<Set<string>>(() => new Set())
+  const toggle = (k: string) => setHidden(prev => flip(prev, k))
+  const fold = (name: string) => setFolded(prev => flip(prev, name))
+  const showGroups = (keys: string[], show: boolean) => setHidden(prev => { const s = new Set(prev); for (const k of keys) show ? s.delete(k) : s.add(k); return s })
   const only = (k: string) => setHidden(new Set(communities.map(c => c.key).filter(x => x !== k)))
 
   const hudStatsFn = useCallback((s: HudStats) => s.nodes + ' ' + TERMS.stars + ' · ' + s.visible + ' visible · ' + s.labels + ' labels · ' + s.links + ' ' + TERMS.links.toLowerCase() + ' · zoom ' + s.zoom + 'x', [])
@@ -179,6 +198,22 @@ function App() {
   const selNeighbours = sel ? neighbours.get(sel.id) || [] : []
 
   useEffect(() => { document.body.style.background = dark ? '#09090b' : '#ffffff' }, [dark])
+
+  const row = (c: (typeof communities)[number]) => {
+    const off = hidden.has(c.key)
+    return (
+      <div key={c.key} className={'gc-row' + (off ? ' off' : '')} role="switch" aria-checked={!off} tabIndex={0} style={{ color: c.color }}
+        title={`${c.name}: ${fmt(c.count)} nodes, ${c.perNode.toFixed(1)} links per node`} onClick={() => toggle(c.key)} onKeyDown={onActivate(() => toggle(c.key))}>
+        <span className="gc-dot" />
+        <span className="gc-body" style={{ color: 'var(--fg)' }}>
+          <span className="gc-name">{c.name}</span>
+          <span className="gc-bar" style={{ color: c.color }}><i style={{ width: Math.max(3, c.share * 100) + '%' }} /></span>
+        </span>
+        <span className="gc-count">{fmt(c.count)}</span>
+        <button className="gc-only" onClick={e => { e.stopPropagation(); only(c.key) }}>only</button>
+      </div>
+    )
+  }
 
   return (
     <div className={'gc' + (dark ? '' : ' light')} style={{ height }}>
@@ -251,21 +286,26 @@ function App() {
           </div>
           <div className="gc-note"><span className="gc-grad" />dot: links per node · bar: size</div>
           {shownCommunities.length === 0 && <div className="gc-empty">Nothing here matches.</div>}
-          {shownCommunities.map(c => {
-            const off = hidden.has(c.key)
+          {sections ? sections.map(s => {
+            const list = q ? s.groups.filter(c => shownCommunities.includes(c)) : s.groups
+            if (!list.length) return null
+            // a section that is one group of its own name (Entities, Retired) is its header alone
+            const solo = s.groups.length === 1 && s.groups[0].name === s.name
+            const open = !solo && (!!q || !folded.has(s.name))
+            const off = s.groups.every(c => hidden.has(c.key))
             return (
-              <div key={c.key} className={'gc-row' + (off ? ' off' : '')} role="switch" aria-checked={!off} tabIndex={0} style={{ color: c.color }}
-                title={`${c.name}: ${fmt(c.count)} nodes, ${c.perNode.toFixed(1)} links per node`} onClick={() => toggle(c.key)} onKeyDown={onActivate(() => toggle(c.key))}>
-                <span className="gc-dot" />
-                <span className="gc-body" style={{ color: 'var(--fg)' }}>
-                  <span className="gc-name">{c.name}</span>
-                  <span className="gc-bar" style={{ color: c.color }}><i style={{ width: Math.max(3, c.share * 100) + '%' }} /></span>
-                </span>
-                <span className="gc-count">{fmt(c.count)}</span>
-                <button className="gc-only" onClick={e => { e.stopPropagation(); only(c.key) }}>only</button>
+              <div key={s.name}>
+                <div className={'gc-group' + (off ? ' off' : '')}>
+                  <button className="gc-fold" disabled={solo} aria-expanded={solo ? undefined : open} onClick={() => fold(s.name)}>
+                    <span className="gc-chev">{solo ? '' : open ? '▾' : '▸'}</span>{s.name} <span className="n">{fmt(s.count)}</span>
+                  </button>
+                  <span className="sp" />
+                  <button className="gc-link" onClick={() => showGroups(s.groups.map(c => c.key), off)}>{off ? 'Show' : 'Hide'}</button>
+                </div>
+                {open && list.map(row)}
               </div>
             )
-          })}
+          }) : shownCommunities.map(row)}
         </div>
       </aside>
       <main style={{ flex: 1, minWidth: 0 }}>

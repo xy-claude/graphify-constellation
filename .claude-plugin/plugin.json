@@ -1,6 +1,6 @@
 {
   "name": "graphify-constellation",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Draws graphify's graph.html as Hindsight's constellation star field, again after every graphify run in a Claude Code session.",
   "author": {
     "name": "xy-claude"

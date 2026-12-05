@@ -4,6 +4,7 @@
 // Exits 1 when a check fails: the canvas still at start, CPU used while paused, blank canvas while paused or after
 // fullscreen, no redraw on input, Play not animating, console errors.
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -65,6 +66,9 @@ const cpuAtStart = await busy(3000)
 const movingAtStart = await moves()
 await shot('start')
 const stats = await evaluate("[...document.querySelectorAll('.gc-stat')].map(e => e.textContent).join(' · ')")
+// the sidebar's markup as a hash: two builds that draw the same list give the same hash
+const sidebar = createHash('sha256').update(await evaluate("document.querySelector('.gc-side').outerHTML")).digest('hex').slice(0, 16)
+const sections = await evaluate("[...document.querySelectorAll('.gc-group')].map(e => e.textContent)")
 const terms = await evaluate("({ header: [...document.querySelectorAll('.gc-sec')].map(e => e.textContent).pop() || '', search: document.querySelector('.gc-search input')?.placeholder || '' })")
 const pauseFound = await clickButton('Pause'); await sleep(500)
 const cpuPaused = await busy(5000)
@@ -96,6 +100,6 @@ console.log(JSON.stringify({
   page, bytes: readFileSync(page).length, loadMs, heapMB: +(m.JSHeapUsedSize / 1e6).toFixed(1), domNodes: m.Nodes,
   cpuMsPerSec: { atStart: cpuAtStart, paused: cpuPaused, pausedAfterInput: cpuPausedAfterInput, playing: cpuWhilePlaying },
   drawn: { paused: drawnPaused, afterFullscreen: drawnAfterFullscreen, afterExit: drawnAfterExit },
-  stats, terms, errors, failed,
+  stats, terms, sidebar, sections, errors, failed,
 }, null, 2))
 ws.close(); done(failed.length ? 1 : 0)
