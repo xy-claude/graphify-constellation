@@ -170,7 +170,7 @@ function convexHull(points: Array<[number, number]>): Array<[number, number]> {
  * — viewers should read the position on the bar at a glance without consulting
  * the legend.
  */
-function heatColor(t: number): string {
+export function heatColor(t: number): string { // graphify-constellation: exported for the sidebar
   const v = Math.max(0, Math.min(1, t));
   const stops = [
     [56, 130, 220], // cool blue

@@ -60,7 +60,7 @@ const clickButton = label => evaluate(`(() => { const b = [...document.querySele
 await sleep(3000)
 const cpuAtStart = await busy(3000)
 await shot('start')
-const stats = await evaluate("[...document.querySelectorAll('body *')].map(e => e.textContent).find(t => /^\\d+ nodes · \\d+ links · \\d+ communities$/.test(t)) || ''")
+const stats = await evaluate("[...document.querySelectorAll('.gc-stat')].map(e => e.textContent).join(' · ')")
 const pauseFound = await clickButton('Pause'); await sleep(500)
 const cpuPaused = await busy(5000)
 const drawnPaused = await evaluate(drawnExpr)
