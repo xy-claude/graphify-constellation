@@ -11,9 +11,11 @@ type GLink = { source: string; target: string; relation?: string; confidence?: s
 type Payload = { title: string; nodes: GNode[]; links: GLink[]; labels?: Record<string, string> }
 
 // render.mjs writes nodes as [label, community, file, location, type] rows and links as flat (source, target, relation) index triples.
-type Compact = { title: string; terms?: Partial<typeof DEFAULT_TERMS>; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
+type Compact = { title: string; terms?: Partial<typeof DEFAULT_TERMS>; counts?: { nodes?: number }; labels?: Record<string, string>; names: Record<string, string>; files: string[]; rels: string[]; types: string[]; nodes: [string, number | null, number, string, number][]; links: number[] }
 // Page wording: graphify pages keep these; another source (a memory page) sends its own words in payload.terms.
-const DEFAULT_TERMS = { nodes: 'Nodes', links: 'Links', groups: 'Communities', search: 'Search nodes, files, communities' }
+// `stars` is the canvas footer's word for every drawn point; `counts.nodes` lets a page count only some of them in the tile
+// (a memory page counts memories, not the entity stars beside them).
+const DEFAULT_TERMS = { nodes: 'Nodes', links: 'Links', groups: 'Communities', search: 'Search nodes, files, communities', stars: 'nodes' }
 const raw: Compact = JSON.parse(document.getElementById('graphify-data')!.textContent || '{}')
 // Scrambled ids (an odd multiplier is a bijection mod 2^32) so the constellation's id-hash scatter stays random, not striped.
 const idOf = (i: number) => (Math.imul(i, 2654435761) >>> 0).toString(36)
@@ -169,7 +171,7 @@ function App() {
   const toggle = (k: string) => setHidden(prev => { const s = new Set(prev); s.has(k) ? s.delete(k) : s.add(k); return s })
   const only = (k: string) => setHidden(new Set(communities.map(c => c.key).filter(x => x !== k)))
 
-  const hudStatsFn = useCallback((s: HudStats) => s.nodes + ' nodes · ' + s.visible + ' visible · ' + s.labels + ' labels · ' + s.links + ' links · zoom ' + s.zoom + 'x', [])
+  const hudStatsFn = useCallback((s: HudStats) => s.nodes + ' ' + TERMS.stars + ' · ' + s.visible + ' visible · ' + s.labels + ' labels · ' + s.links + ' ' + TERMS.links.toLowerCase() + ' · zoom ' + s.zoom + 'x', [])
   const onNodeClick = useCallback((n: GraphNode) => setSelected(n.id), [])
   const sel = selected ? nodeById.get(selected) : undefined
   const selCommunity = sel ? communities.find(c => c.key === communityKey(sel)) : undefined
@@ -187,7 +189,7 @@ function App() {
             <button className="gc-btn" onClick={flipTheme}>{dark ? 'Light' : 'Dark'}</button>
           </div>
           <div className="gc-stats">
-            <div className="gc-stat"><b>{fmt(payload.nodes.length)}</b><span>{TERMS.nodes}</span></div>
+            <div className="gc-stat"><b>{fmt(raw.counts?.nodes ?? payload.nodes.length)}</b><span>{TERMS.nodes}</span></div>
             <div className="gc-stat"><b>{fmt(payload.links.length)}</b><span>{TERMS.links}</span></div>
             <div className="gc-stat"><b>{fmt(communities.length)}</b><span>{TERMS.groups}</span></div>
           </div>
