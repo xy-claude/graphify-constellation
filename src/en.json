@@ -1,0 +1,23 @@
+{
+  "constellation": {
+    "instructions": "Scroll to zoom · Drag to pan · Hover to explore · Click to select",
+    "hudStats": "{memories} memories · {visible} visible · {labels} labels · {links} links · zoom {zoom}x",
+    "exitFullscreenTitle": "Exit fullscreen (Esc)",
+    "enterFullscreenTitle": "Enter fullscreen",
+    "exitFullscreenLabel": "Exit",
+    "enterFullscreenLabel": "Fullscreen",
+    "legendLinks": "LINKS",
+    "legendFew": "few",
+    "legendMany": "many",
+    "linkTypeSemantic": "semantic",
+    "linkTypeTemporal": "temporal",
+    "linkTypeEntity": "entity",
+    "linkTypeCausal": "causal",
+    "exportSvgTitle": "Download as SVG to share",
+    "exportSvgLabel": "Share",
+    "pauseMotionTitle": "Pause the ambient motion",
+    "resumeMotionTitle": "Resume the ambient motion",
+    "pauseMotionLabel": "Pause",
+    "resumeMotionLabel": "Play"
+  }
+}

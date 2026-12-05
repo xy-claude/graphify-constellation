@@ -1,0 +1,19 @@
+{
+  "description": "After a Bash command that mentions graphify, put the constellation view back in that project's graphify-out/graph.html.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*graphify*)",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hook.sh\"",
+            "timeout": 60,
+            "statusMessage": "Re-rendering graph.html"
+          }
+        ]
+      }
+    ]
+  }
+}

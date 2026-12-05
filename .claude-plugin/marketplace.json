@@ -1,0 +1,14 @@
+{
+  "name": "graphify-constellation",
+  "description": "One plugin: graphify graph.html drawn as a constellation star field.",
+  "owner": {
+    "name": "xy-claude"
+  },
+  "plugins": [
+    {
+      "name": "graphify-constellation",
+      "source": "./",
+      "description": "Draws graphify's graph.html as Hindsight's constellation star field, again after every graphify run in a Claude Code session."
+    }
+  ]
+}

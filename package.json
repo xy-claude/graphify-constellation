@@ -1,0 +1,14 @@
+{
+  "name": "graphify-constellation-build",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "@chenglou/pretext": "0.0.7",
+    "esbuild": "0.25.12"
+  },
+  "scripts": {
+    "build": "esbuild src/app.tsx --bundle --minify --format=iife --jsx=automatic --alias:next-intl=./src/next-intl-stub.ts --define:process.env.NODE_ENV='\"production\"' --legal-comments=eof --outfile=dist/constellation.js"
+  }
+}
