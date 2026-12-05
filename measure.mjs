@@ -1,7 +1,7 @@
 // node measure.mjs <page.html> <out-prefix> [expected group word, e.g. Topics]
 // Opens the page in a private headless Chrome (own profile, own PID, hard timeout) and reports
 // load time, CPU, heap and console errors, plus screenshots: at start (motion on), paused, and after a hover + zoom.
-// Exits 1 when a check fails: motion off at start, CPU used while paused, blank canvas while paused or after
+// Exits 1 when a check fails: the canvas still at start, CPU used while paused, blank canvas while paused or after
 // fullscreen, no redraw on input, Play not animating, console errors.
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
@@ -56,9 +56,13 @@ for (let i = 0; i < 300; i++) { if (await evaluate("document.readyState === 'com
 const loadMs = Date.now() - t0
 // samples that differ from the background corner pixel: 0 means a blank canvas
 const drawnExpr = `(() => { const c = document.querySelector('canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 97) if (Math.abs(d[i] - d[0]) + Math.abs(d[i+1] - d[1]) + Math.abs(d[i+2] - d[2]) > 30) n++; return n })()`
+// a hash of every canvas pixel; two hashes a moment apart differ while the field drifts, at any graph size
+const frameExpr = `(() => { const c = document.querySelector('canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0 })()`
+const moves = async () => { const a = await evaluate(frameExpr); await sleep(800); return a !== (await evaluate(frameExpr)) }
 const clickButton = label => evaluate(`(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '${label}'); if (b) b.click(); return !!b })()`)
 await sleep(3000)
 const cpuAtStart = await busy(3000)
+const movingAtStart = await moves()
 await shot('start')
 const stats = await evaluate("[...document.querySelectorAll('.gc-stat')].map(e => e.textContent).join(' · ')")
 const terms = await evaluate("({ header: [...document.querySelectorAll('.gc-sec')].map(e => e.textContent).pop() || '', search: document.querySelector('.gc-search input')?.placeholder || '' })")
@@ -78,12 +82,13 @@ const fsOut = await clickButton('Exit'); await sleep(600)
 const drawnAfterExit = await evaluate(drawnExpr)
 const playFound = await clickButton('Play'); await sleep(300)
 const cpuWhilePlaying = await busy(2000)
+const movingWhilePlaying = await moves()
 const m = await metrics()
 const checks = {
-  motionOnAtStart: cpuAtStart > 50, pauseIdles: pauseFound && cpuPaused < 20 && cpuPausedAfterInput < 20,
+  motionOnAtStart: movingAtStart, pauseIdles: pauseFound && cpuPaused < 20 && cpuPausedAfterInput < 20,
   drawnWhilePaused: drawnPaused > 0, changedOnInput: idle !== after,
   fullscreenDrawn: fsIn && fsOut && drawnAfterFullscreen > 0 && drawnAfterExit > 0,
-  playAnimates: playFound && cpuWhilePlaying > 50, noErrors: errors.length === 0,
+  playAnimates: playFound && movingWhilePlaying, noErrors: errors.length === 0,
   ...(expectGroups ? { termsShown: terms.header.startsWith(expectGroups) } : {}),
 }
 const failed = Object.keys(checks).filter(k => !checks[k])
