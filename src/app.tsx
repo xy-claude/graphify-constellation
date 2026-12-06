@@ -130,13 +130,15 @@ const CSS = `
 .gc-pill { flex-shrink:0; font:10px "SF Mono",ui-monospace,monospace; padding:1px 6px; border-radius:4px; border:1px solid var(--line); color:var(--faint); background:var(--panel); }
 .gc-sub { display:block; margin-top:1px; font:10px "SF Mono",ui-monospace,monospace; color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .gc-empty { padding:6px 8px; color:var(--faint); }
-.gc-group { display:flex; align-items:center; gap:6px; padding:12px 8px 4px; }
+.gc-sect + .gc-sect { margin-top:10px; border-top:1px solid var(--line); }
+.gc-sect .gc-row { margin-left:16px; }
+.gc-group { display:flex; align-items:center; gap:6px; padding:16px 8px 6px; }
 .gc-group .sp { flex:1; }
-.gc-fold { all:unset; cursor:pointer; display:flex; align-items:baseline; gap:6px; font-size:12px; font-weight:600; color:var(--fg); border-radius:4px; }
+.gc-fold { all:unset; cursor:pointer; display:flex; align-items:baseline; gap:6px; font-size:14.5px; font-weight:650; letter-spacing:-.01em; color:var(--fg); border-radius:4px; }
 .gc-fold:disabled { cursor:default; }
 .gc-fold:focus-visible { box-shadow:0 0 0 1.5px var(--accent); }
-.gc-fold .n { font:11px "SF Mono",ui-monospace,monospace; color:var(--faint); }
-.gc-chev { width:10px; font-size:10px; color:var(--faint); }
+.gc-fold .n { font:12px "SF Mono",ui-monospace,monospace; letter-spacing:0; color:var(--faint); }
+.gc-chev { width:10px; font-size:11px; color:var(--faint); }
 .gc-group.off .gc-fold { color:var(--faint); }
 `
 
@@ -294,7 +296,7 @@ function App() {
             const open = !solo && (!!q || !folded.has(s.name))
             const off = s.groups.every(c => hidden.has(c.key))
             return (
-              <div key={s.name}>
+              <div key={s.name} className="gc-sect">
                 <div className={'gc-group' + (off ? ' off' : '')}>
                   <button className="gc-fold" disabled={solo} aria-expanded={solo ? undefined : open} onClick={() => fold(s.name)}>
                     <span className="gc-chev">{solo ? '' : open ? '▾' : '▸'}</span>{s.name} <span className="n">{fmt(s.count)}</span>
